@@ -1,0 +1,211 @@
+<!DOCTYPE html>
+<html lang="ckb" dir="rtl">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>یاریی فڕینی تایەر</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body {
+      margin: 0;
+      padding: 20px;
+      background: #0f172a;
+      color: #f8fafc;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      min-height: 100vh;
+    }
+    .card {
+      width: 100%;
+      max-width: 420px;
+      background: #1e293b;
+      border-radius: 20px;
+      padding: 20px;
+      text-align: center;
+      box-shadow: 0 12px 30px rgba(0,0,0,0.4);
+    }
+    h1 { margin: 0 0 8px; font-size: 22px; }
+    .sub { color: #94a3b8; font-size: 13px; margin-bottom: 16px; }
+    .stage {
+      position: relative;
+      height: 210px;
+      background: linear-gradient(180deg, #0b1120 0%, #172554 100%);
+      border-radius: 16px;
+      overflow: hidden;
+      display: flex;
+      justify-content: center;
+      align-items: center;
+      border: 1px solid #334155;
+      margin-bottom: 16px;
+    }
+    .multiplier {
+      font-size: 46px;
+      font-weight: 800;
+      z-index: 2;
+      color: #38bdf8;
+      text-shadow: 0 0 20px rgba(56, 189, 248, 0.35);
+    }
+    .multiplier.crashed { color: #ef4444; text-shadow: 0 0 20px rgba(239, 68, 68, 0.4); }
+    .multiplier.cashed { color: #22c55e; text-shadow: 0 0 20px rgba(34, 197, 94, 0.4); }
+    .tyre {
+      position: absolute;
+      bottom: 14px;
+      left: 20px;
+      font-size: 38px;
+      transition: transform 0.08s linear;
+    }
+    .status { min-height: 24px; font-size: 15px; margin-bottom: 12px; color: #e2e8f0; }
+    .btns { display: flex; gap: 10px; }
+    button {
+      flex: 1;
+      padding: 14px;
+      font-size: 16px;
+      font-weight: 700;
+      border: none;
+      border-radius: 12px;
+      cursor: pointer;
+    }
+    #startBtn { background: #22c55e; color: #052e16; }
+    #stopBtn { background: #f59e0b; color: #451a03; }
+    button:disabled { opacity: 0.45; cursor: not-allowed; }
+    .score-box {
+      margin-top: 14px;
+      padding: 10px;
+      background: #0f172a;
+      border-radius: 12px;
+      font-size: 14px;
+      color: #cbd5e1;
+    }
+    .history {
+      margin-top: 12px;
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      justify-content: center;
+    }
+    .badge {
+      padding: 4px 10px;
+      border-radius: 999px;
+      font-size: 12px;
+      font-weight: 700;
+      background: #334155;
+      color: #f8fafc;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <h1>یاریی فڕینی تایەر</h1>
+    <div class="sub">تەنها بۆ خۆشی و کات بەسەربردن (بێ پارەی ڕاستەقینە)</div>
+
+    <div class="stage">
+      <div id="mult" class="multiplier">1.00x</div>
+      <div id="tyre" class="tyre">🛞</div>
+    </div>
+
+    <div id="status" class="status">دوگمەی «دەستپێکردن» دابگرە</div>
+
+    <div class="btns">
+      <button id="startBtn" onclick="startGame()">دەستپێکردن</button>
+      <button id="stopBtn" onclick="stopGame()" disabled>وەستاندن</button>
+    </div>
+
+    <div class="score-box">
+      کۆی خاڵەکان: <strong id="score">0.00</strong>
+    </div>
+
+    <div id="history" class="history"></div>
+  </div>
+
+  <script>
+    let current = 1.00;
+    let crashAt = 1.00;
+    let timer = null;
+    let running = false;
+    let stopped = false;
+    let totalScore = 0;
+
+    function getRandomCrash() {
+      // هەڕەمەکی لە نێوان 1.00 تا 100.00
+      const r = Math.random();
+      if (r < 0.65) return Number((1 + Math.random() * 4).toFixed(2));      // 1 تا 5
+      if (r < 0.90) return Number((5 + Math.random() * 15).toFixed(2));     // 5 تا 20
+      return Number((20 + Math.random() * 80).toFixed(2));                  // 20 تا 100
+    }
+
+    function updateTyre() {
+      const progress = Math.min((current - 1) / 99, 1);
+      const x = progress * 290;
+      const y = -Math.pow(progress, 0.55) * 145;
+      const rot = current * 180;
+      document.getElementById("tyre").style.transform = `translate(${x}px, ${y}px) rotate(${rot}deg)`;
+    }
+
+    function addHistory(val, isWin) {
+      const h = document.getElementById("history");
+      const b = document.createElement("span");
+      b.className = "badge";
+      b.style.color = isWin ? "#4ade80" : "#f87171";
+      b.textContent = val.toFixed(2) + "x";
+      h.prepend(b);
+      if (h.children.length > 8) h.removeChild(h.lastChild);
+    }
+
+    function startGame() {
+      clearInterval(timer);
+      current = 1.00;
+      crashAt = getRandomCrash();
+      running = true;
+      stopped = false;
+
+      const multEl = document.getElementById("mult");
+      multEl.className = "multiplier";
+      multEl.textContent = "1.00x";
+      document.getElementById("status").textContent = "تایەرەکە بەرز دەبێتەوە... کەی دەیوەستێنیت؟";
+      document.getElementById("startBtn").disabled = true;
+      document.getElementById("stopBtn").disabled = false;
+      updateTyre();
+
+      timer = setInterval(() => {
+        const speed = current < 5 ? 0.03 : current < 20 ? 0.12 : 0.45;
+        current = Number((current + speed).toFixed(2));
+
+        if (current >= crashAt || current >= 100) {
+          current = Math.min(crashAt, 100);
+          multEl.textContent = current.toFixed(2) + "x";
+          multEl.classList.add("crashed");
+          updateTyre();
+          clearInterval(timer);
+          running = false;
+          document.getElementById("startBtn").disabled = false;
+          document.getElementById("stopBtn").disabled = true;
+          if (!stopped) {
+            document.getElementById("status").textContent = `لە ${current.toFixed(2)}x وەستا! دووبارە تاقی بکەرەوە`;
+            addHistory(current, false);
+          }
+          return;
+        }
+
+        multEl.textContent = current.toFixed(2) + "x";
+        updateTyre();
+      }, 60);
+    }
+
+    function stopGame() {
+      if (!running) return;
+      running = false;
+      stopped = true;
+      clearInterval(timer);
+
+      totalScore = Number((totalScore + current).toFixed(2));
+      document.getElementById("score").textContent = totalScore.toFixed(2);
+      document.getElementById("mult").classList.add("cashed");
+      document.getElementById("status").textContent = `ئافەرین! لە ${current.toFixed(2)}x وەستاندت (+${current.toFixed(2)} خاڵ)`;
+      document.getElementById("startBtn").disabled = false;
+      document.getElementById("stopBtn").disabled = true;
+      addHistory(current, true);
+    }
+  </script>
+</body>
+</html>
